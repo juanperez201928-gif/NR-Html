@@ -1,0 +1,124 @@
+<!DOCTYPE html><html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Galaxia Musical</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #000010 0%, #000015 100%);
+      font-family: 'Poppins', sans-serif;
+      color: white;
+    }
+    canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+    }
+    #audioControl {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid #fff;
+      border-radius: 10px;
+      padding: 10px;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <div id="audioControl">
+    <p>🎵 funk sigilo:</p>
+    <input type="file" id="musicFile" accept="audio/*">
+  </div>
+  <canvas id="galaxy"></canvas>  <script>
+    const canvas = document.getElementById('galaxy');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const names = ['Elida', 'Ventura', 'Sueños', 'Amor', 'Universo'];
+
+    let particles = [];
+
+    class Particle {
+      constructor(x, y, text) {
+        this.x = x;
+        this.y = y;
+        this.text = text;
+        this.radius = Math.random() * 200 + 50;
+        this.angle = Math.random() * Math.PI * 2;
+        this.speed = 0.002 + Math.random() * 0.003;
+        this.size = 20 + Math.random() * 10;
+        this.color = `hsl(${Math.random() * 360}, 100%, 70%)`;
+      }
+      update(boost) {
+        this.angle += this.speed * (1 + boost * 3);
+        this.x = canvas.width / 2 + Math.cos(this.angle) * this.radius;
+        this.y = canvas.height / 2 + Math.sin(this.angle) * this.radius;
+      }
+      draw() {
+        ctx.font = `${this.size}px Poppins`;
+        ctx.fillStyle = this.color;
+        ctx.fillText(this.text, this.x, this.y);
+      }
+    }
+
+    function init() {
+      particles = [];
+      for (let i = 0; i < names.length; i++) {
+        let angle = (Math.PI * 2 / names.length) * i;
+        particles.push(new Particle(canvas.width / 2, canvas.height / 2, names[i]));
+      }
+    }
+
+    let audioContext, analyser, source, dataArray;
+    let boost = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(0,0,20,0.4)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      if (analyser) {
+        analyser.getByteFrequencyData(dataArray);
+        const avg = dataArray.reduce((a,b) => a + b, 0) / dataArray.length;
+        boost = avg / 256;
+      }
+
+      particles.forEach(p => {
+        p.update(boost);
+        p.draw();
+      });
+    }
+
+    document.getElementById('musicFile').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const audio = new Audio(URL.createObjectURL(file));
+      audio.loop = true;
+      audio.play();
+
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      source = audioContext.createMediaElementSource(audio);
+      source.connect(analyser);
+      analyser.connect(audioContext.destination);
+      analyser.fftSize = 256;
+
+      dataArray = new Uint8Array(analyser.frequencyBinCount);
+    });
+
+    init();
+    animate();
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      init();
+    });
+  </script></body>
+</html>
